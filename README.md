@@ -1,8 +1,13 @@
 # Aix en bus
 
-Réseau d'Aix-en-Provence
+Next departures of the Aix en bus network (Aix-en-Provence) at your stops, in Gladys.
 
-_Intégration Aix en bus pour Gladys Assistant._
+_Prochains passages des bus d'Aix en bus à vos arrêts, dans Gladys._
+
+The integration downloads the official timetable (GTFS open data of the Métropole
+Aix-Marseille-Provence, [transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/reseaux-de-transports-en-commun-de-la-metropole-daix-marseille-provence-et-des-bouches-du-rhone),
+Licence Ouverte v2.0) once a day, caches it under `/data`, and computes the next departures
+locally. Scheduled times only for now: no real time yet.
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 

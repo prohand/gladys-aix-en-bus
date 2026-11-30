@@ -31,16 +31,22 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+index.js                          creates the SDK client, calls createApp, connects
+src/app.js                        SDK wiring: every handler, registered before connect()
+src/source.js                     GTFS download (data.gouv.fr), ETag, cache under /data
+src/gtfs/                         zip + CSV readers, time zone helpers, Timetable (local queries)
+src/devices/index.js              discovery list + poll dispatcher (refresh interval)
+src/devices/lineStop.js           the device type: one line, direction and stop
+src/triggers.js                   scene triggers (departure_soon, last_departure_soon, timetable_updated)
+src/actions.js                    manifest actions (search_stops, refresh_timetable)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
 src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/i18n.js                       texts shown by the code, in en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/en.md, fr.md, de.md, es.md   user documentation, re-hosted by Gladys (mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+test/helpers/                     fixture GTFS zipped in memory, app set-up on the fake Gladys
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
