@@ -1,6 +1,6 @@
 {
   "name": "gladys-aix-en-bus",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Aix en bus integration for Gladys Assistant: next bus departures at your stops, from the official timetable.",
   "type": "module",

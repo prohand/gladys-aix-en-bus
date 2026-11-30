@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Added
 
 - First version of the Aix en bus integration, created from the Gladys JavaScript template.
@@ -36,4 +38,5 @@ the notes of the version's GitHub Release.
 - Template example code: demo devices, Open-Meteo weather driver, `identify` action,
   `motion_detected` trigger, `identify_device` scene action, `demo_status` widget.
 
-[Unreleased]: https://github.com/prohand/gladys-aix-en-bus/commits/main
+[Unreleased]: https://github.com/prohand/gladys-aix-en-bus/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/prohand/gladys-aix-en-bus/releases/tag/v1.1.0
