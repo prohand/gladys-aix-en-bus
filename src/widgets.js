@@ -1,152 +1,149 @@
 // -----------------------------------------------------------------------------
 // Dashboard widgets (SDK v0.14+, Gladys 5.1+).
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
+// `next_departures`: the board of a bus stop, on the Gladys dashboard. One
+// row per followed line, soonest first: line and destination, stop and the
+// next times, and a badge with the minutes left. Below, the validity of the
+// timetable and a button to refresh it.
 //
 // Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+//   - get(ctx, { settings, language, units }): the content, registered by
+//     src/app.js with `gladys.onWidgetGet(key, ...)`;
+//   - action(ctx, { actionKey, params, settings }): a tapped `button`,
+//     registered with `gladys.onWidgetAction`.
 // -----------------------------------------------------------------------------
 
+import { createLogger, WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { refreshTimetableNow } from './actions.js';
 import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+  DEVICE_TYPE,
+  NO_DEPARTURE_TEXT,
+  configuredLines,
+  lineFromExternalId,
+  lineStatus,
+} from './devices/lineStop.js';
+import { formatGtfsDate } from './gtfs/time.js';
+import { LANGUAGES, message } from './i18n.js';
 
 const logger = createLogger({ name: 'widgets' });
 
 // Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+export const NEXT_DEPARTURES_WIDGET = 'next_departures';
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+// Keys of the `button` actions the content declares.
+const ACTIONS = { REFRESH: 'refresh' };
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
-  },
-};
+// A list card shows at most 8 rows.
+const MAX_ROWS = 8;
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+function truncate(text, max) {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
+/**
+ * The lines the widget shows: the devices the user created, or, before any
+ * is created, the lines of the configuration.
+ */
+export function widgetLines(ctx) {
+  const timetable = ctx.source.timetable;
+  if (!timetable) return [];
+  const prefix = ctx.gladys.externalIds(DEVICE_TYPE, '').device;
+  const created = (ctx.gladys.devices ?? [])
+    .filter((device) => device.external_id?.startsWith(prefix))
+    .map((device) => lineFromExternalId(ctx.gladys, timetable, device.external_id))
+    .filter(Boolean);
+  return created.length > 0 ? created : configuredLines(timetable, ctx.config).lines;
+}
+
+function badge(status, config) {
+  const [next] = status.departures;
+  if (!next) return { text: NO_DEPARTURE_TEXT, color: WIDGET_COLORS.NEUTRAL };
+  if (next.minutes === 0) return { text: message('widget_now'), color: WIDGET_COLORS.DANGER };
+  const text = next.minutes < 60 ? `${next.minutes} min` : next.time;
+  const color = next.minutes <= config.alert_minutes ? WIDGET_COLORS.WARNING : WIDGET_COLORS.INFO;
+  return { text, color };
+}
+
+function subtitle(status) {
+  const { line, departures } = status;
+  const last = message('widget_last');
+  const noDeparture = message('widget_no_departure');
+  const result = {};
+  for (const language of LANGUAGES) {
+    const times =
+      departures.length > 0
+        ? departures.map((d) => d.time).join(' · ') +
+          (departures[0].isLast ? ` (${last[language]})` : '')
+        : noDeparture[language];
+    result[language] = `${line.stationName} · ${times}`;
   }
-  return { value, color };
+  return result;
+}
+
+function timetableStatus(timetable, now) {
+  const until = formatGtfsDate(timetable.feed.endDate) || '?';
+  const valid = timetable.isValidOn(now);
+  return {
+    label: message('widget_timetable'),
+    icon: 'calendar',
+    value: message(valid ? 'widget_valid_until' : 'widget_expired', { until }),
+    color: valid ? WIDGET_COLORS.SUCCESS : WIDGET_COLORS.DANGER,
+  };
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
+  [NEXT_DEPARTURES_WIDGET]: {
+    async get(ctx) {
+      logger.debug(`onWidgetGet <- ${NEXT_DEPARTURES_WIDGET}`);
+      const timetable = ctx.source.timetable;
+      const refresh = {
+        type: 'button',
+        label: message('widget_refresh'),
+        icon: 'refresh-cw',
+        style: 'secondary',
+        action: { key: ACTIONS.REFRESH },
+      };
+      if (!timetable) {
+        return {
+          ttl_seconds: 60,
+          components: [{ type: 'text', text: message('timetable_missing') }, refresh],
+        };
+      }
+      const now = ctx.now();
+      const statuses = widgetLines(ctx)
+        .map((line) => lineStatus(timetable, line, now))
+        .sort((a, b) => a.next - b.next)
+        .slice(0, MAX_ROWS);
+      const components = [];
+      if (statuses.length === 0) {
+        components.push({ type: 'text', text: message('widget_no_line') });
+      } else {
+        components.push({
+          type: 'card-list',
+          display: 'list',
+          items: statuses.map((status) => ({
+            title: truncate(`Bus ${status.line.lineName} → ${status.line.destination}`, 60),
+            subtitle: subtitle(status),
+            badge: badge(status, ctx.config),
+          })),
+        });
+      }
+      components.push({ type: 'status', items: [timetableStatus(timetable, now)] }, refresh);
       return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
+        // The countdowns move every minute.
+        ttl_seconds: 60,
+        components,
       };
     },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+    async action(ctx, { actionKey }) {
+      logger.info(`onWidgetAction <- ${NEXT_DEPARTURES_WIDGET}.${actionKey}`);
+      if (actionKey === ACTIONS.REFRESH) {
+        const { changed, timetable } = await refreshTimetableNow(ctx);
+        return message(changed ? 'timetable_new' : 'timetable_current', {
+          version: timetable.feed.version || '?',
+          until: formatGtfsDate(timetable.feed.endDate) || '?',
+        });
       }
       // Throwing acks the action as failed: the message reaches the user.
       throw new Error(`Unknown widget action: ${actionKey}`);
@@ -155,12 +152,8 @@ export const WIDGETS = {
 };
 
 /**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
+ * Freshness nudge: ask the core to re-pull every widget now (a new timetable,
+ * a new configuration). Rate-limited core-side, dropped while disconnected.
  */
 export function refreshWidgets(gladys) {
   for (const key of Object.keys(WIDGETS)) {

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="534" viewBox="0 0 800 534">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b3a6e"/>
+      <stop offset="1" stop-color="#1565a8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background: evening sky over Aix, with the Provence sun -->
+  <rect width="800" height="534" fill="url(#sky)"/>
+  <circle cx="720" cy="80" r="46" fill="#f6b23c"/>
+
+  <!-- Sainte-Victoire-like ridge -->
+  <path d="M0 380 L120 320 L210 345 L330 250 L400 300 L470 270 L560 330 L660 300 L800 350 L800 534 L0 534 Z" fill="#0a2f59" opacity="0.9"/>
+
+  <!-- Road -->
+  <rect y="440" width="800" height="94" fill="#16202c"/>
+  <g fill="#f6b23c">
+    <rect x="30" y="482" width="70" height="8" rx="4"/>
+    <rect x="160" y="482" width="70" height="8" rx="4"/>
+    <rect x="290" y="482" width="70" height="8" rx="4"/>
+    <rect x="420" y="482" width="70" height="8" rx="4"/>
+    <rect x="550" y="482" width="70" height="8" rx="4"/>
+    <rect x="680" y="482" width="70" height="8" rx="4"/>
+  </g>
+
+  <!-- Bus stop pole with its sign -->
+  <rect x="96" y="250" width="10" height="192" fill="#d7dde4"/>
+  <rect x="62" y="214" width="78" height="64" rx="12" fill="#ffffff"/>
+  <text x="101" y="258" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="34" font-weight="bold" fill="#0b3a6e" text-anchor="middle">BUS</text>
+
+  <!-- The bus -->
+  <g transform="translate(180 300)">
+    <rect x="0" y="0" width="430" height="140" rx="28" fill="#ffffff"/>
+    <rect x="0" y="96" width="430" height="20" fill="#f6b23c"/>
+    <!-- windows -->
+    <rect x="22" y="20" width="80" height="58" rx="10" fill="#1565a8"/>
+    <rect x="114" y="20" width="80" height="58" rx="10" fill="#1565a8"/>
+    <rect x="206" y="20" width="80" height="58" rx="10" fill="#1565a8"/>
+    <rect x="298" y="20" width="58" height="58" rx="10" fill="#1565a8"/>
+    <!-- windscreen -->
+    <path d="M368 20 H400 Q418 20 418 40 V78 H368 Z" fill="#9fd0f5"/>
+    <!-- door -->
+    <rect x="300" y="84" width="54" height="10" fill="#d7dde4"/>
+    <!-- light -->
+    <circle cx="414" cy="106" r="7" fill="#fff6c8"/>
+    <!-- wheels -->
+    <circle cx="90" cy="140" r="30" fill="#16202c"/>
+    <circle cx="90" cy="140" r="12" fill="#d7dde4"/>
+    <circle cx="340" cy="140" r="30" fill="#16202c"/>
+    <circle cx="340" cy="140" r="12" fill="#d7dde4"/>
+  </g>
+
+  <!-- Next departure board -->
+  <g transform="translate(600 210)">
+    <rect x="0" y="0" width="190" height="84" rx="14" fill="#16202c" stroke="#f6b23c" stroke-width="4"/>
+    <circle cx="40" cy="42" r="24" fill="none" stroke="#f6b23c" stroke-width="5"/>
+    <path d="M40 26 V42 L52 50" fill="none" stroke="#f6b23c" stroke-width="5" stroke-linecap="round"/>
+    <text x="122" y="56" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="34" font-weight="bold" fill="#f6b23c" text-anchor="middle">4 min</text>
+  </g>
+
+  <!-- Name -->
+  <text x="60" y="130" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="84" font-weight="bold" fill="#ffffff">Aix en bus</text>
+  <text x="62" y="178" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="28" fill="#cfe3f5">Prochains passages · Gladys Assistant</text>
+</svg>

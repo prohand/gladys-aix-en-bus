@@ -1,6 +1,10 @@
 # Aix en bus
 
-Réseau d'Aix-en-Provence
+The next departures of the **Aix en bus** network (Aix-en-Provence, France) at your stops, right in Gladys: on your dashboards, in your scenes and in your messages.
+
+The integration downloads the network's **official timetable**, published as open data by the Métropole Aix-Marseille-Provence on [transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/reseaux-de-transports-en-commun-de-la-metropole-daix-marseille-provence-et-des-bouches-du-rhone) (Licence Ouverte v2.0). It then computes the next departures **on your Gladys**, with no account and no API key. The file (about 2 MB) is checked once a day and downloaded again only when it changed. When the internet is down, the cached copy keeps working.
+
+> These are the **scheduled** times, the ones on the network's timetables. Real time (delays) is not supported yet.
 
 ## Installation
 
@@ -10,11 +14,43 @@ Réseau d'Aix-en-Provence
 
 ## Configuration
 
-Open the **Configuration** tab of the integration and fill in the requested fields. Each field is explained on the screen. Save: the integration connects and shows its status.
+Open the **Configuration** tab of the integration:
+
+- **Stops**: the stops to follow, separated by commas, as written at the bus stop (`Rotonde, Gare Routière`). Case and accents are ignored. The stop code works too (`roto`).
+- **Lines** (optional): keep only some lines (`4, 5, A`). Leave empty for every line of the stops.
+- **“Bus soon” alert**: how many minutes before a departure the “Bus departing soon” trigger fires (5 by default).
+- **“Last bus” alert**: how many minutes before the last bus of the day the “Last bus of the day soon” trigger fires (30 by default).
+- **Refresh interval**: how often the next departures are recomputed (60 seconds by default). Computed locally: no network call.
+
+Two buttons help:
+
+- **Search a stop**: type part of the name (`gare`) to get the exact stop names and the lines departing from each.
+- **Refresh the timetable**: downloads the latest published timetable now, instead of waiting for the daily check.
 
 ## Usage
 
-The devices found by the integration show up in Gladys. You can add them to your dashboards and use them in your scenes.
+Open the **Discovery** tab: every line departing from a followed stop, in each direction, is offered as a device, such as “Rotonde · Bus 4 → Pôle d'Activités”. Add the ones you need. Each device has three features:
+
+- **Next departure**: minutes before the next departure;
+- **Following departure**: minutes before the one after;
+- **Next times**: the next three departure times (`17:55 · 18:09 · 18:22`).
+
+The value `1440` (24 h) means “no departure within 24 hours”, for instance for a line that does not run on Sundays. A terminus is never offered as a departure.
+
+## Scenes and dashboards
+
+**Scene triggers**:
+
+- **Bus departing soon**: the next bus of a followed line leaves within the configured number of minutes. It fires once per departure. Filter: the line at a stop. Variables: line, stop, destination, minutes left, departure time.
+- **Last bus of the day soon**: the same, for the last bus of the day only, with its own delay.
+- **New timetable published**: the network published a new timetable (new season, holidays, works). Variables: version, start and end of validity.
+
+**Scene actions**:
+
+- **Get the next buses**: reads the next departures of a line at a stop. Outputs: a bus within 24 h (yes/no), minutes and time of the next and of the following bus, last bus of the day (yes/no), line, stop, destination. For instance a message “The 4 leaves in 7 minutes”, or a condition “if less than 10 minutes are left”.
+- **Refresh the timetable**: downloads the latest timetable. Outputs: new timetable (yes/no), version, end of validity.
+
+**“Next buses” dashboard widget**: the board of your stops. It has one row per followed bus line, soonest first, with the destination, the stop, the next times and a badge with the minutes left (orange under the alert delay, red when the bus is imminent). Below: the validity of the timetable and a **Refresh** button. The widget shows the devices you added. Until you add one, it shows the lines of the configuration.
 
 ## Help
 
